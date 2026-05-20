@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a2e">
+<title>AI 손주 — 가족 알림</title>
+<link id="manifestLink" rel="manifest" href="#">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Gowun+Dodum&display=swap');
+
+:root {
+  --bg:#F7F3EE; --card:#fff; --txt:#2C1F0E; --muted:#8B7355; --border:#EDE0D0;
+  --primary:#E8834A; --primary-d:#C96830; --primary-l:#FFF0E6;
+  --green:#22C55E; --green-l:#F0FDF4; --green-d:#15803D;
+  --amber:#F59E0B; --amber-l:#FFFBEB; --amber-d:#92400E;
+  --red:#EF4444;   --red-l:#FEF2F2;   --red-d:#991B1B;
+  --blue:#3B82F6;  --blue-l:#EFF6FF;
+  --shadow:0 2px 16px rgba(0,0,0,0.08);
+  --r:16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root{--bg:#0f0f1a;--card:#1a1a2e;--txt:#e8ddd0;--muted:#6b5d50;--border:#2a2a3e;
+    --primary-l:rgba(232,131,74,.15);--green-l:rgba(34,197,94,.12);
+    --amber-l:rgba(245,158,11,.12);--red-l:rgba(239,68,68,.12);--blue-l:rgba(59,130,246,.12)}
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--txt);
+  display:flex;flex-direction:column;max-width:480px;margin:0 auto;
+  min-height:100dvh;position:relative}
+
+/* ── 헤더 ── */
+.header{
+  background:var(--card);border-bottom:1px solid var(--border);
+  padding:16px 20px 12px;position:sticky;top:0;z-index:30;
+  box-shadow:0 2px 12px rgba(0,0,0,.06);
+}
+.header-row{display:flex;align-items:center;gap:12px}
+.header-avatar{
+  width:40px;height:40px;border-radius:50%;
+  background:linear-gradient(135deg,#FFB347,#E8834A);
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;
+}
+.header-title{font-size:17px;font-weight:700;color:var(--txt)}
+.header-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.header-actions{margin-left:auto;display:flex;gap:8px}
+.hdr-btn{
+  width:34px;height:34px;border-radius:50%;border:none;
+  background:var(--primary-l);cursor:pointer;font-size:16px;
+  display:flex;align-items:center;justify-content:center;
+}
+.conn-dot{
+  width:8px;height:8px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 6px var(--green);animation:pulse 2s ease-in-out infinite;
+  display:inline-block;margin-right:4px;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── 탭 ── */
+.tab-bar{
+  display:flex;background:var(--card);
+  border-bottom:1px solid var(--border);
+  position:sticky;top:69px;z-index:29;
+}
+.tab{
+  flex:1;padding:11px 0;font-size:12px;font-weight:500;
+  color:var(--muted);border:none;background:none;cursor:pointer;
+  border-bottom:2px solid transparent;transition:all .2s;
+  font-family:'Noto Sans KR',sans-serif;
+}
+.tab.on{color:var(--primary);border-bottom-color:var(--primary)}
+.tab-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:16px;height:16px;border-radius:50%;background:var(--red);
+  color:#fff;font-size:10px;font-weight:700;margin-left:4px;
+  vertical-align:middle;
+}
+
+/* ── 스크롤 영역 ── */
+.content{flex:1;overflow-y:auto;padding:16px;display:none}
+.content.on{display:block}
+
+/* ── 상태 카드 (최상단 요약) ── */
+.status-banner{
+  border-radius:var(--r);padding:16px 20px;
+  display:flex;align-items:center;gap:14px;
+  margin-bottom:16px;
+}
+.sb-icon{font-size:28px;flex-shrink:0}
+.sb-title{font-size:15px;font-weight:700}
+.sb-sub{font-size:12px;margin-top:2px;opacity:.75}
+.banner-ok{background:var(--green-l);color:var(--green-d)}
+.banner-warn{background:var(--amber-l);color:var(--amber-d)}
+.banner-danger{background:var(--red-l);color:var(--red-d)}
+
+/* ── 지표 그리드 ── */
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.metric-card{
+  background:var(--card);border-radius:12px;padding:14px 16px;
+  border:1px solid var(--border);
+}
+.metric-label{font-size:11px;color:var(--muted);margin-bottom:6px}
+.metric-val{font-size:26px;font-weight:900;line-height:1}
+.metric-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.mv-green{color:var(--green)}
+.mv-amber{color:var(--amber)}
+.mv-red{color:var(--red)}
+.mv-primary{color:var(--primary)}
+
+/* ── 섹션 제목 ── */
+.section-title{font-size:13px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.5px;margin:20px 0 10px}
+
+/* ── 타임라인 (활동 피드) ── */
+.feed-item{
+  display:flex;gap:12px;padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.feed-item:last-child{border-bottom:none}
+.feed-dot-wrap{display:flex;flex-direction:column;align-items:center;flex-shrink:0;padding-top:3px}
+.feed-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.feed-line{width:1px;flex:1;background:var(--border);margin-top:4px;min-height:16px}
+.feed-item:last-child .feed-line{display:none}
+.feed-content{flex:1}
+.feed-title{font-size:13px;font-weight:500;color:var(--txt);margin-bottom:2px}
+.feed-desc{font-size:12px;color:var(--muted);line-height:1.5}
+.feed-time{font-size:11px;color:var(--muted);flex-shrink:0;margin-top:3px}
+
+/* ── 알림 카드 ── */
+.alert-card{
+  background:var(--card);border-radius:12px;padding:14px 16px;
+  border:1px solid var(--border);margin-bottom:10px;
+  display:flex;gap:12px;align-items:flex-start;
+}
+.alert-icon{
+  width:36px;height:36px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;
+}
+.ai-danger{background:var(--red-l)}
+.ai-warn{background:var(--amber-l)}
+.ai-ok{background:var(--green-l)}
+.alert-body{flex:1}
+.alert-title{font-size:13px;font-weight:600;color:var(--txt);margin-bottom:3px}
+.alert-desc{font-size:12px;color:var(--muted);line-height:1.5}
+.alert-time{font-size:11px;color:var(--muted);margin-top:4px}
+.alert-actions{display:flex;gap:6px;margin-top:8px}
+.alert-btn{
+  padding:5px 12px;border-radius:20px;border:none;
+  font-size:11px;font-weight:500;cursor:pointer;
+  font-family:'Noto Sans KR',sans-serif;
+}
+.ab-call{background:var(--blue-l);color:var(--blue)}
+.ab-resolve{background:var(--green-l);color:var(--green-d)}
+.unread-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--red);
+  flex-shrink:0;margin-top:5px;
+}
+
+/* ── 설정 폼 ── */
+.setting-section{
+  background:var(--card);border-radius:var(--r);
+  border:1px solid var(--border);overflow:hidden;margin-bottom:12px;
+}
+.setting-header{
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  font-size:11px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.5px;
+}
+.setting-row{
+  padding:12px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;
+}
+.setting-row:last-child{border-bottom:none}
+.setting-label{flex:1}
+.setting-label .sl-title{font-size:13px;font-weight:500;color:var(--txt)}
+.setting-label .sl-desc{font-size:11px;color:var(--muted);margin-top:1px}
+.f-inp{
+  width:100%;padding:9px 12px;border-radius:8px;
+  border:1.5px solid var(--border);background:var(--bg);
+  color:var(--txt);font-family:'Noto Sans KR',sans-serif;font-size:13px;outline:none;
+}
+.f-inp:focus{border-color:var(--primary)}
+.inp-row{padding:10px 16px;border-bottom:1px solid var(--border)}
+.inp-row:last-child{border-bottom:none}
+.inp-label{font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:500}
+/* 토글 */
+.tgl{position:relative;width:42px;height:24px;flex-shrink:0}
+.tgl input{opacity:0;width:0;height:0;position:absolute}
+.tgl-sl{
+  position:absolute;inset:0;background:#CBD5E0;border-radius:12px;
+  transition:.25s;cursor:pointer;
+}
+.tgl-sl::before{
+  content:'';position:absolute;width:18px;height:18px;
+  background:#fff;border-radius:50%;top:3px;left:3px;transition:.25s;
+}
+.tgl input:checked + .tgl-sl{background:var(--primary)}
+.tgl input:checked + .tgl-sl::before{transform:translateX(18px)}
+
+/* ── 연결 설정 모달 ── */
+.modal-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.5);
+  z-index:100;display:none;align-items:flex-end;
+}
+.modal-backdrop.open{display:flex}
+.modal{
+  background:var(--card);border-radius:20px 20px 0 0;
+  padding:20px;width:100%;max-height:80vh;overflow-y:auto;
+}
+.modal-handle{
+  width:36px;height:4px;background:var(--border);border-radius:2px;
+  margin:0 auto 16px;
+}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px;text-align:center}
+.btn-primary{
+  width:100%;padding:14px;border-radius:12px;border:none;
+  background:var(--primary);color:#fff;font-size:15px;font-weight:600;
+  font-family:'Noto Sans KR',sans-serif;cursor:pointer;margin-top:8px;
+}
+.btn-ghost{
+  width:100%;padding:12px;border-radius:12px;
+  border:1.5px solid var(--border);background:none;
+  color:var(--muted);font-size:14px;font-family:'Noto Sans KR',sans-serif;cursor:pointer;margin-top:6px;
+}
+
+/* ── 토스트 ── */
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:#333;color:#fff;padding:10px 20px;border-radius:20px;
+  font-size:13px;z-index:200;transition:transform .3s;pointer-events:none;
+  white-space:nowrap;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ── 빈 상태 ── */
+.empty-state{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty-icon{font-size:40px;margin-bottom:12px}
+.empty-title{font-size:15px;font-weight:600;margin-bottom:6px;color:var(--txt)}
+.empty-desc{font-size:13px;line-height:1.7}
+
+/* ── 어르신 요약 카드 ── */
+.elder-summary{
+  background:var(--card);border-radius:var(--r);padding:16px 18px;
+  border:1px solid var(--border);margin-bottom:10px;
+}
+.es-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.es-avatar{
+  width:42px;height:42px;border-radius:50%;
+  background:linear-gradient(135deg,#FFD580,#E8834A);
+  display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;
+}
+.es-name{font-size:15px;font-weight:700}
+.es-room{font-size:12px;color:var(--muted);margin-top:1px}
+.es-status{
+  margin-left:auto;padding:3px 10px;border-radius:20px;
+  font-size:11px;font-weight:600;
+}
+.s-ok{background:var(--green-l);color:var(--green-d)}
+.s-warn{background:var(--amber-l);color:var(--amber-d)}
+.s-danger{background:var(--red-l);color:var(--red-d)}
+.es-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.es-metric{background:var(--bg);border-radius:8px;padding:8px 10px;text-align:center}
+.esm-val{font-size:18px;font-weight:700;margin-bottom:1px}
+.esm-lbl{font-size:10px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- 연결 설정 모달 -->
+<div class="modal-backdrop" id="connectModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">👴 부모님 연결 설정</div>
+    <div class="inp-row" style="padding:0;margin-bottom:10px">
+      <div class="inp-label">내 이름</div>
+      <input type="text" class="f-inp" id="myName" placeholder="자녀 이름 (예: 김민수)">
+    </div>
+    <div class="inp-row" style="padding:0;margin-bottom:10px">
+      <div class="inp-label">Supabase URL</div>
+      <input type="url" class="f-inp" id="cfgUrl" placeholder="https://xxxxx.supabase.co">
+    </div>
+    <div class="inp-row" style="padding:0;margin-bottom:10px">
+      <div class="inp-label">Supabase Anon Key</div>
+      <input type="password" class="f-inp" id="cfgKey" placeholder="eyJhbGci...">
+    </div>
+    <div class="inp-row" style="padding:0;margin-bottom:16px">
+      <div class="inp-label">부모님 User ID (관리자에게 받은 UUID)</div>
+      <input type="text" class="f-inp" id="cfgUserId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+    </div>
+    <button class="btn-primary" onclick="saveConnect()">연결하기</button>
+    <button class="btn-ghost" onclick="loadDemo()">데모로 보기</button>
+  </div>
+</div>
+
+<!-- 헤더 -->
+<div class="header">
+  <div class="header-row">
+    <div class="header-avatar">🌿</div>
+    <div>
+      <div class="header-title">AI 손주 — 가족 앱</div>
+      <div class="header-sub">
+        <span class="conn-dot" id="connDot" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>
+        <span id="connStatus">연결 중...</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="hdr-btn" onclick="openConnect()" title="연결 설정">⚙️</button>
+      <button class="hdr-btn" onclick="forceRefresh()" title="새로고침">🔄</button>
+    </div>
+  </div>
+</div>
+
+<!-- 탭 -->
+<div class="tab-bar">
+  <button class="tab on" onclick="showTab('home',this)">🏠 현황</button>
+  <button class="tab" onclick="showTab('alerts',this)">
+    🔔 알림 <span class="tab-badge" id="alertBadge" style="display:none">0</span>
+  </button>
+  <button class="tab" onclick="showTab('history',this)">📋 활동</button>
+  <button class="tab" onclick="showTab('settings',this)">⚙️ 설정</button>
+</div>
+
+<!-- ── 탭1: 현황 ── -->
+<div class="content on" id="tab-home">
+  <div id="statusBanner" class="status-banner banner-ok">
+    <div class="sb-icon">😊</div>
+    <div>
+      <div class="sb-title" id="bannerTitle">부모님 현황 확인 중...</div>
+      <div class="sb-sub" id="bannerSub">잠시만 기다려주세요</div>
+    </div>
+  </div>
+
+  <div class="metric-grid">
+    <div class="metric-card">
+      <div class="metric-label">마지막 접속</div>
+      <div class="metric-val mv-primary" id="lastSeenVal">—</div>
+      <div class="metric-sub" id="lastSeenSub">확인 중</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">오늘 식사</div>
+      <div class="metric-val" id="mealVal">—</div>
+      <div class="metric-sub" id="mealSub">확인 중</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">약 복용</div>
+      <div class="metric-val" id="medVal">—</div>
+      <div class="metric-sub" id="medSub">확인 중</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">연속 활동</div>
+      <div class="metric-val mv-primary" id="streakVal">—</div>
+      <div class="metric-sub">일 연속 🔥</div>
+    </div>
+  </div>
+
+  <div class="section-title">오늘의 활동</div>
+  <div id="todayFeed">
+    <div class="empty-state">
+      <div class="empty-icon">🌙</div>
+      <div class="empty-title">아직 활동 기록이 없어요</div>
+      <div class="empty-desc">부모님이 앱을 사용하면<br>여기에 실시간으로 표시됩니다</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 탭2: 알림 ── -->
+<div class="content" id="tab-alerts">
+  <div id="alertList">
+    <div class="empty-state">
+      <div class="empty-icon">✅</div>
+      <div class="empty-title">새로운 알림이 없어요</div>
+      <div class="empty-desc">부모님이 이상 신호 없이<br>잘 지내고 계세요!</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 탭3: 활동 기록 ── -->
+<div class="content" id="tab-history">
+  <div id="historyList">
+    <div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <div class="empty-title">활동 기록 없음</div>
+      <div class="empty-desc">연결 후 부모님 활동 기록이<br>여기에 표시됩니다</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── 탭4: 설정 ── -->
+<div class="content" id="tab-settings">
+  <div class="setting-section">
+    <div class="setting-header">🔔 알림 설정</div>
+    <div class="setting-row">
+      <div class="setting-label">
+        <div class="sl-title">미접속 알림</div>
+        <div class="sl-desc">2일 이상 앱 미사용 시</div>
+      </div>
+      <label class="tgl"><input type="checkbox" id="nOffline" checked><span class="tgl-sl"></span></label>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">
+        <div class="sl-title">식사 미전송 알림</div>
+        <div class="sl-desc">오후 2시 이후 식사 사진 없을 때</div>
+      </div>
+      <label class="tgl"><input type="checkbox" id="nMeal" checked><span class="tgl-sl"></span></label>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">
+        <div class="sl-title">약 미복용 알림</div>
+        <div class="sl-desc">복용 시간 초과 시</div>
+      </div>
+      <label class="tgl"><input type="checkbox" id="nMed" checked><span class="tgl-sl"></span></label>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">
+        <div class="sl-title">일일 리포트</div>
+        <div class="sl-desc">매일 저녁 요약 알림</div>
+      </div>
+      <label class="tgl"><input type="checkbox" id="nReport" checked><span class="tgl-sl"></span></label>
+    </div>
+  </div>
+
+  <div class="setting-section">
+    <div class="setting-header">📱 연결 정보</div>
+    <div class="inp-row">
+      <div class="inp-label">내 이름</div>
+      <input type="text" class="f-inp" id="sMyName" placeholder="김민수">
+    </div>
+    <div class="inp-row">
+      <div class="inp-label">Supabase URL</div>
+      <input type="url" class="f-inp" id="sUrl" placeholder="https://xxxxx.supabase.co">
+    </div>
+    <div class="inp-row">
+      <div class="inp-label">Anon Key</div>
+      <input type="password" class="f-inp" id="sKey" placeholder="eyJhbGci...">
+    </div>
+    <div class="inp-row">
+      <div class="inp-label">부모님 User ID</div>
+      <input type="text" class="f-inp" id="sUserId" placeholder="UUID">
+    </div>
+    <div style="padding:12px 16px">
+      <button class="btn-primary" style="margin-top:0" onclick="saveSettings()">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+let SB = null, SB_USER_ID = null, USE_DB = false, DEMO = false;
+let cfg = JSON.parse(localStorage.getItem('family_cfg') || '{}');
+let refreshTimer = null;
+
+// ── 초기화 ──────────────────────────────────────────────────────
+window.onload = () => {
+  restoreSettings();
+  if (cfg.url && cfg.key && cfg.userId) {
+    connect(cfg.url, cfg.key, cfg.userId);
+  } else {
+    document.getElementById('connectModal').classList.add('open');
+  }
+  // 주기적 새로고침 (60초)
+  refreshTimer = setInterval(() => { if (USE_DB || DEMO) loadData(); }, 60000);
+};
+
+// ── 연결 ────────────────────────────────────────────────────────
+async function connect(url, key, userId) {
+  setConnStatus('connecting');
+  try {
+    SB = window.supabase.createClient(url, key);
+    const { error } = await SB.from('users').select('id').limit(1);
+    if (error) throw error;
+    USE_DB = true;
+    SB_USER_ID = userId;
+    setConnStatus('ok');
+    await loadData();
+    subscribeRealtime();
+    toast('✅ 연결됐어요!');
+  } catch (e) {
+    setConnStatus('err');
+    toast('❌ 연결 실패: ' + (e.message || '설정을 확인해주세요'));
+  }
+}
+
+function setConnStatus(s) {
+  const dot = document.getElementById('connDot');
+  const txt = document.getElementById('connStatus');
+  const map = {
+    ok:         ['var(--green)',  '0 0 6px var(--green)',  '실시간 연결됨'],
+    connecting: ['var(--amber)',  '0 0 6px var(--amber)',  '연결 중...'],
+    err:        ['var(--red)',    'none',                  '연결 오류'],
+  };
+  const [c, s2, t] = map[s] || map.err;
+  dot.style.background = c;
+  dot.style.boxShadow = s2;
+  txt.textContent = t;
+}
+
+// ── 데이터 로드 ─────────────────────────────────────────────────
+async function loadData() {
+  if (DEMO) { renderDemo(); return; }
+  if (!SB || !SB_USER_ID) return;
+
+  try {
+    // 어르신 기본 정보
+    const { data: user } = await SB.from('users')
+      .select('name,age,room,status,streak,meal_today,med_today,last_seen,offline_days')
+      .eq('id', SB_USER_ID).single();
+
+    if (user) renderUser(user);
+
+    // 오늘 활동 로그
+    const since = new Date(); since.setHours(0,0,0,0);
+    const { data: acts } = await SB.from('activity_logs')
+      .select('type,text,created_at')
+      .eq('user_id', SB_USER_ID)
+      .gte('created_at', since.toISOString())
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (acts) renderFeed(acts);
+
+    // 미해결 알림
+    const { data: alerts } = await SB.from('alerts')
+      .select('type,message,severity,created_at,resolved')
+      .eq('user_id', SB_USER_ID)
+      .eq('resolved', false)
+      .order('created_at', { ascending: false })
+      .limit(10);
+    if (alerts) renderAlerts(alerts);
+
+    // 전체 활동 기록 (최근 30건)
+    const { data: history } = await SB.from('activity_logs')
+      .select('type,text,created_at')
+      .eq('user_id', SB_USER_ID)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    if (history) renderHistory(history);
+
+  } catch(e) { console.warn('로드 오류:', e); }
+}
+
+// ── 렌더링 ─────────────────────────────────────────────────────
+function renderUser(u) {
+  // 배너
+  const banner = document.getElementById('statusBanner');
+  const title  = document.getElementById('bannerTitle');
+  const sub    = document.getElementById('bannerSub');
+  const name   = u.name || '부모님';
+
+  if (u.status === 'danger') {
+    banner.className = 'status-banner banner-danger';
+    title.textContent = `⚠️ ${name} 확인이 필요해요`;
+    sub.textContent = `${u.offline_days || 0}일 이상 미접속 상태입니다`;
+  } else if (u.status === 'warn') {
+    banner.className = 'status-banner banner-warn';
+    title.textContent = `🟡 ${name} 주의 신호가 있어요`;
+    sub.textContent = u.meal_today ? '오늘 식사는 했어요' : '오늘 식사 기록이 없어요';
+  } else {
+    banner.className = 'status-banner banner-ok';
+    title.textContent = `😊 ${name} 오늘도 잘 지내고 계세요`;
+    sub.textContent = `${u.streak || 0}일 연속 활동 중이에요 🔥`;
+  }
+
+  // 지표
+  const ls = u.last_seen ? new Date(u.last_seen) : null;
+  const now = new Date();
+  let lsText = '—', lsSub = '';
+  if (ls) {
+    const diff = Math.floor((now - ls) / 60000);
+    if (diff < 1)       { lsText = '방금'; lsSub = '앱 사용 중'; }
+    else if (diff < 60) { lsText = diff+'분'; lsSub = '전 접속'; }
+    else if (diff < 1440){ lsText = Math.floor(diff/60)+'시간'; lsSub = '전 접속'; }
+    else               { lsText = Math.floor(diff/1440)+'일'; lsSub = '전 접속'; }
+  }
+  document.getElementById('lastSeenVal').textContent = lsText;
+  document.getElementById('lastSeenSub').textContent = lsSub;
+  document.getElementById('lastSeenVal').className = 'metric-val ' +
+    (diff => diff > 2880 ? 'mv-red' : diff > 720 ? 'mv-amber' : 'mv-primary')(
+      ls ? Math.floor((now - ls) / 60000) : 9999
+    );
+
+  const mealEl = document.getElementById('mealVal');
+  mealEl.textContent = u.meal_today ? '✅' : '❌';
+  mealEl.className = 'metric-val ' + (u.meal_today ? 'mv-green' : 'mv-red');
+  document.getElementById('mealSub').textContent = u.meal_today ? '사진 전송함' : '미전송';
+
+  const medEl = document.getElementById('medVal');
+  medEl.textContent = u.med_today ? '✅' : '❌';
+  medEl.className = 'metric-val ' + (u.med_today ? 'mv-green' : 'mv-red');
+  document.getElementById('medSub').textContent = u.med_today ? '복용 완료' : '미복용';
+
+  document.getElementById('streakVal').textContent = u.streak || 0;
+}
+
+function renderFeed(acts) {
+  const el = document.getElementById('todayFeed');
+  if (!acts || acts.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🌙</div>
+      <div class="empty-title">오늘 활동 기록이 없어요</div>
+      <div class="empty-desc">부모님이 앱을 사용하면 여기에 표시됩니다</div></div>`;
+    return;
+  }
+  const typeMap = {
+    meal:  ['🍚', 'var(--primary)',  '식사 사진 전송'],
+    med:   ['💊', 'var(--green)',    '약 복용 완료'],
+    chat:  ['💬', 'var(--blue)',     'AI 대화'],
+    login: ['📱', '#94a3b8',         '앱 접속'],
+    alert: ['⚠️', 'var(--red)',      '이상 신호'],
+  };
+  el.innerHTML = acts.map((a, i) => {
+    const [icon, color, defaultText] = typeMap[a.type] || ['📌', '#94a3b8', a.type];
+    const ts = a.created_at ? new Date(a.created_at).toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit'}) : '';
+    return `<div class="feed-item">
+      <div class="feed-dot-wrap">
+        <div class="feed-dot" style="background:${color}"></div>
+        ${i < acts.length-1 ? '<div class="feed-line"></div>' : ''}
+      </div>
+      <div class="feed-content">
+        <div class="feed-title">${icon} ${a.text || defaultText}</div>
+      </div>
+      <div class="feed-time">${ts}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderAlerts(alerts) {
+  const badge = document.getElementById('alertBadge');
+  const el = document.getElementById('alertList');
+  if (!alerts || alerts.length === 0) {
+    badge.style.display = 'none';
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div>
+      <div class="empty-title">새로운 알림이 없어요</div>
+      <div class="empty-desc">부모님이 이상 신호 없이 잘 지내고 계세요!</div></div>`;
+    return;
+  }
+  badge.textContent = alerts.length;
+  badge.style.display = 'inline-flex';
+
+  const sevMap = {
+    danger:   ['ai-danger', '🚨', '위험'],
+    warn:     ['ai-warn',   '⚠️',  '주의'],
+    critical: ['ai-danger', '🚨', '위험'],
+  };
+  el.innerHTML = alerts.map(a => {
+    const [cls, icon, label] = sevMap[a.severity] || sevMap.warn;
+    const ts = a.created_at ? new Date(a.created_at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+    return `<div class="alert-card">
+      <div class="alert-icon ${cls}">${icon}</div>
+      <div class="alert-body">
+        <div class="alert-title">${a.message || a.type}</div>
+        <div class="alert-time">${ts} · ${label}</div>
+        <div class="alert-actions">
+          <button class="alert-btn ab-call" onclick="callParent()">📞 전화하기</button>
+        </div>
+      </div>
+      <div class="unread-dot"></div>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory(history) {
+  const el = document.getElementById('historyList');
+  if (!history || history.length === 0) return;
+  const typeMap = {
+    meal:'🍚', med:'💊', chat:'💬', login:'📱', alert:'⚠️', call:'📞'
+  };
+  // 날짜별 그룹화
+  const groups = {};
+  history.forEach(a => {
+    const d = a.created_at ? new Date(a.created_at).toLocaleDateString('ko-KR',{month:'long',day:'numeric'}) : '알 수 없음';
+    if (!groups[d]) groups[d] = [];
+    groups[d].push(a);
+  });
+  el.innerHTML = Object.entries(groups).map(([date, items]) => `
+    <div class="section-title" style="margin-top:12px">${date}</div>
+    ${items.map((a,i) => {
+      const icon = typeMap[a.type] || '📌';
+      const ts = a.created_at ? new Date(a.created_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) : '';
+      return `<div class="feed-item">
+        <div class="feed-dot-wrap">
+          <div class="feed-dot" style="background:var(--primary);opacity:.6"></div>
+          ${i < items.length-1 ? '<div class="feed-line"></div>' : ''}
+        </div>
+        <div class="feed-content">
+          <div class="feed-title">${icon} ${a.text || a.type}</div>
+        </div>
+        <div class="feed-time">${ts}</div>
+      </div>`;
+    }).join('')}
+  `).join('');
+}
+
+// ── 실시간 구독 ─────────────────────────────────────────────────
+function subscribeRealtime() {
+  if (!SB || !SB_USER_ID) return;
+  SB.channel('family_' + SB_USER_ID)
+    .on('postgres_changes', {event:'UPDATE', schema:'public', table:'users', filter:`id=eq.${SB_USER_ID}`},
+      () => { loadData(); toast('👴 부모님 정보가 업데이트됐어요!'); })
+    .on('postgres_changes', {event:'INSERT', schema:'public', table:'activity_logs', filter:`user_id=eq.${SB_USER_ID}`},
+      (payload) => {
+        loadData();
+        const typeMap = {meal:'🍚 식사 기록', med:'💊 약 복용', chat:'💬 AI 대화', login:'📱 앱 접속'};
+        toast(typeMap[payload.new?.type] || '📌 새 활동');
+      })
+    .on('postgres_changes', {event:'INSERT', schema:'public', table:'alerts', filter:`user_id=eq.${SB_USER_ID}`},
+      () => { loadData(); toast('⚠️ 새로운 알림이 있어요!'); })
+    .subscribe();
+}
+
+// ── 데모 모드 ───────────────────────────────────────────────────
+function loadDemo() {
+  document.getElementById('connectModal').classList.remove('open');
+  DEMO = true;
+  setConnStatus('ok');
+  renderDemo();
+  toast('데모 모드로 실행 중');
+}
+
+function renderDemo() {
+  renderUser({
+    name:'어머니', status:'warn', streak:12,
+    meal_today:true, med_today:false, last_seen:new Date(Date.now()-3600000).toISOString(),
+    offline_days:0
+  });
+  renderFeed([
+    {type:'meal',  text:'점심 식사 사진 전송 (92점)', created_at:new Date(Date.now()-3600000*2).toISOString()},
+    {type:'chat',  text:'AI 손주와 대화 5분',          created_at:new Date(Date.now()-3600000*3).toISOString()},
+    {type:'login', text:'앱 접속',                     created_at:new Date(Date.now()-3600000*4).toISOString()},
+    {type:'med',   text:'아침 혈압약 복용 완료',         created_at:new Date(Date.now()-3600000*5).toISOString()},
+  ]);
+  renderAlerts([
+    {type:'no_med', severity:'warn', message:'저녁 혈압약 복용 미확인 (2시간 초과)', created_at:new Date().toISOString()},
+  ]);
+  renderHistory([
+    {type:'meal',  text:'점심 식사 (92점)', created_at:new Date(Date.now()-3600000*2).toISOString()},
+    {type:'med',   text:'혈압약 복용 완료', created_at:new Date(Date.now()-3600000*5).toISOString()},
+    {type:'meal',  text:'아침 식사 (88점)', created_at:new Date(Date.now()-86400000).toISOString()},
+    {type:'med',   text:'혈압약 복용 완료', created_at:new Date(Date.now()-86400000-3600000).toISOString()},
+  ]);
+}
+
+// ── 유틸 ────────────────────────────────────────────────────────
+function showTab(id, btn) {
+  document.querySelectorAll('.content').forEach(c => c.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
+  document.getElementById('tab-' + id).classList.add('on');
+  btn.classList.add('on');
+}
+
+function openConnect() {
+  document.getElementById('connectModal').classList.add('open');
+}
+
+function saveConnect() {
+  const url    = document.getElementById('cfgUrl').value.trim();
+  const key    = document.getElementById('cfgKey').value.trim();
+  const userId = document.getElementById('cfgUserId').value.trim();
+  const name   = document.getElementById('myName').value.trim();
+  if (!url || !key || !userId) { toast('⚠️ 모든 항목을 입력해주세요'); return; }
+  cfg = { url, key, userId, name };
+  localStorage.setItem('family_cfg', JSON.stringify(cfg));
+  document.getElementById('connectModal').classList.remove('open');
+  connect(url, key, userId);
+}
+
+function saveSettings() {
+  cfg.url    = document.getElementById('sUrl').value.trim();
+  cfg.key    = document.getElementById('sKey').value.trim();
+  cfg.userId = document.getElementById('sUserId').value.trim();
+  cfg.name   = document.getElementById('sMyName').value.trim();
+  localStorage.setItem('family_cfg', JSON.stringify(cfg));
+  if (cfg.url && cfg.key && cfg.userId) connect(cfg.url, cfg.key, cfg.userId);
+  toast('✅ 설정 저장됨');
+}
+
+function restoreSettings() {
+  if (cfg.url)    document.getElementById('sUrl').value    = cfg.url;
+  if (cfg.key)    document.getElementById('sKey').value    = cfg.key;
+  if (cfg.userId) document.getElementById('sUserId').value = cfg.userId;
+  if (cfg.name)   document.getElementById('sMyName').value = cfg.name;
+}
+
+function forceRefresh() { loadData(); toast('🔄 새로고침'); }
+function callParent()   { toast('📞 전화 앱을 열어주세요'); }
+
+function toast(msg, dur = 2500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), dur);
+}
+
+// PWA
+const SW = `const C='fam-v1';self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(['./']))));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register(URL.createObjectURL(new Blob([SW],{type:'application/javascript'}))).catch(()=>{});
+}
+const mf = {name:'AI손주 가족',short_name:'가족알림',start_url:'./',display:'standalone',theme_color:'#E8834A',background_color:'#F7F3EE',icons:[{src:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="%23E8834A"/><text y=".9em" font-size="80">🌿</text></svg>',sizes:'any',type:'image/svg+xml'}]};
+document.getElementById('manifestLink').href = URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/json'}));
+</script>
+</body>
+</html>
